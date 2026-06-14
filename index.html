@@ -1,0 +1,694 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Claude Code 학습 트래커</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Pretendard:wght@300;400;500;600;700&display=swap');
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --bg: #0f1117; --surface: #1a1d27; --surface2: #222636;
+    --border: #2a2f45; --accent: #7c6af7; --accent2: #4ecdc4;
+    --accent3: #f7c66a; --text: #e8eaf2; --text2: #8b90a8;
+    --done: #4ecdc4; --red: #f76a6a;
+  }
+  body { font-family: 'Pretendard','Apple SD Gothic Neo',sans-serif; background:var(--bg); color:var(--text); min-height:100vh; padding:24px 16px 60px; }
+
+  /* HEADER */
+  .header { text-align:center; margin-bottom:28px; }
+  .tag { display:inline-block; font-size:11px; letter-spacing:2px; text-transform:uppercase; color:var(--accent); background:rgba(124,106,247,.12); padding:4px 12px; border-radius:20px; margin-bottom:10px; }
+  .header h1 { font-size:24px; font-weight:700; letter-spacing:-.5px; }
+  .header p { color:var(--text2); font-size:12px; margin-top:5px; }
+
+  /* START ROW */
+  .start-row { background:var(--surface); border:1px solid var(--border); border-radius:12px; padding:13px 16px; display:flex; align-items:center; gap:10px; margin-bottom:14px; flex-wrap:wrap; }
+  .start-row label { font-size:12px; color:var(--text2); white-space:nowrap; }
+  .start-row input[type=date] { background:var(--surface2); border:1px solid var(--border); border-radius:8px; color:var(--text); font-size:12px; padding:5px 9px; outline:none; font-family:inherit; }
+  .eta { font-size:11px; color:var(--accent2); margin-left:auto; }
+
+  /* OVERALL */
+  .overall { background:var(--surface); border:1px solid var(--border); border-radius:14px; padding:18px; margin-bottom:20px; }
+  .overall-top { display:flex; justify-content:space-between; align-items:center; margin-bottom:10px; }
+  .overall-top span { font-size:12px; color:var(--text2); }
+  .overall-pct { font-size:26px; font-weight:700; color:var(--accent); }
+  .bar-track { background:var(--surface2); border-radius:99px; height:9px; overflow:hidden; }
+  .bar-fill { height:100%; border-radius:99px; background:linear-gradient(90deg,var(--accent),var(--accent2)); transition:width .6s ease; }
+  .phase-dots { display:flex; gap:6px; margin-top:12px; flex-wrap:wrap; }
+  .phase-dot { font-size:10px; padding:3px 9px; border-radius:99px; border:1px solid var(--border); color:var(--text2); }
+  .phase-dot.active { border-color:var(--accent); color:var(--accent); background:rgba(124,106,247,.1); }
+  .phase-dot.done { border-color:var(--done); color:var(--done); background:rgba(78,205,196,.1); }
+
+  /* PHASE */
+  .phase { background:var(--surface); border:1px solid var(--border); border-radius:14px; margin-bottom:14px; overflow:hidden; }
+  .phase-header { display:flex; align-items:center; gap:10px; padding:14px 16px; cursor:pointer; user-select:none; border-bottom:1px solid transparent; transition:background .2s; }
+  .phase-header:hover { background:var(--surface2); }
+  .phase-header.open { border-bottom-color:var(--border); }
+  .phase-num { width:30px; height:30px; border-radius:50%; display:flex; align-items:center; justify-content:center; font-size:12px; font-weight:700; flex-shrink:0; }
+  .phase-info { flex:1; }
+  .phase-title { font-size:13px; font-weight:600; }
+  .phase-sub { font-size:11px; color:var(--text2); margin-top:2px; }
+  .phase-mini-bar { width:70px; background:var(--surface2); border-radius:99px; height:5px; overflow:hidden; flex-shrink:0; }
+  .phase-mini-fill { height:100%; border-radius:99px; transition:width .5s; }
+  .phase-pct-label { font-size:11px; color:var(--text2); width:28px; text-align:right; flex-shrink:0; }
+  .chevron { color:var(--text2); font-size:11px; transition:transform .3s; flex-shrink:0; }
+  .chevron.open { transform:rotate(180deg); }
+
+  /* BODY */
+  .phase-body { display:none; padding:12px 16px 16px; }
+  .phase-body.open { display:block; }
+
+  /* WEEK */
+  .week-section { margin-bottom:18px; }
+  .week-label { font-size:10px; letter-spacing:1.5px; text-transform:uppercase; color:var(--text2); margin-bottom:8px; }
+
+  /* ITEM */
+  .item { display:flex; align-items:flex-start; gap:9px; padding:7px 0; border-bottom:1px solid rgba(255,255,255,.04); }
+  .item:last-of-type { border-bottom:none; }
+  .cb { width:17px; height:17px; border:2px solid var(--border); border-radius:4px; flex-shrink:0; margin-top:1px; cursor:pointer; transition:all .2s; display:flex; align-items:center; justify-content:center; font-size:9px; }
+  .cb.checked { background:var(--done); border-color:var(--done); color:#0f1117; }
+  .item-text { flex:1; font-size:12px; line-height:1.5; }
+  .item-text.checked { text-decoration:line-through; color:var(--text2); }
+  .badge { font-size:10px; padding:2px 6px; border-radius:99px; flex-shrink:0; margin-top:2px; }
+  .badge-install { background:rgba(78,205,196,.1); color:var(--accent2); border:1px solid rgba(78,205,196,.25); }
+  .badge-concept { background:rgba(124,106,247,.1); color:var(--accent); border:1px solid rgba(124,106,247,.25); }
+
+  /* RESOURCES */
+  .resources { margin-top:10px; }
+  .res-label { font-size:10px; letter-spacing:1px; text-transform:uppercase; color:var(--text2); margin-bottom:6px; }
+  .res-list { display:flex; flex-direction:column; gap:5px; }
+  .res-link { display:flex; align-items:center; gap:7px; padding:7px 10px; background:var(--surface2); border:1px solid var(--border); border-radius:8px; text-decoration:none; transition:border-color .2s; }
+  .res-link:hover { border-color:var(--accent); }
+  .res-icon { font-size:13px; flex-shrink:0; }
+  .res-info { flex:1; }
+  .res-name { font-size:12px; color:var(--text); font-weight:500; }
+  .res-desc { font-size:10px; color:var(--text2); margin-top:1px; }
+  .res-arrow { font-size:10px; color:var(--text2); }
+
+  /* TEST BUTTON */
+  .test-btn-row { margin-top:12px; display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
+  .test-btn {
+    display:flex; align-items:center; gap:6px;
+    background:rgba(247,198,106,.1); border:1px solid rgba(247,198,106,.3);
+    color:var(--accent3); font-size:12px; font-family:inherit;
+    padding:8px 14px; border-radius:8px; cursor:pointer; transition:all .2s;
+    font-weight:500;
+  }
+  .test-btn:hover { background:rgba(247,198,106,.18); border-color:var(--accent3); }
+  .test-btn:disabled { opacity:.5; cursor:not-allowed; }
+  .test-passed-badge { font-size:11px; color:var(--done); display:flex; align-items:center; gap:4px; }
+
+  /* TEST MODAL */
+  .modal-overlay { position:fixed; inset:0; background:rgba(0,0,0,.7); z-index:100; display:flex; align-items:flex-end; justify-content:center; padding:0; }
+  .modal-overlay.hidden { display:none; }
+  .modal { background:var(--surface); border:1px solid var(--border); border-radius:20px 20px 0 0; width:100%; max-width:600px; max-height:88vh; overflow-y:auto; padding:24px 20px 36px; }
+  .modal-handle { width:36px; height:4px; background:var(--border); border-radius:99px; margin:0 auto 18px; }
+  .modal-title { font-size:15px; font-weight:700; margin-bottom:4px; }
+  .modal-sub { font-size:12px; color:var(--text2); margin-bottom:20px; }
+  .modal-loading { text-align:center; padding:32px 0; color:var(--text2); font-size:13px; }
+  .spinner { display:inline-block; width:20px; height:20px; border:2px solid var(--border); border-top-color:var(--accent3); border-radius:50%; animation:spin .8s linear infinite; margin-bottom:10px; }
+  @keyframes spin { to { transform:rotate(360deg); } }
+
+  /* QUESTIONS */
+  .q-block { margin-bottom:16px; }
+  .q-num { font-size:10px; color:var(--accent3); font-weight:700; letter-spacing:1px; margin-bottom:5px; }
+  .q-text { font-size:13px; line-height:1.6; color:var(--text); background:var(--surface2); border:1px solid var(--border); border-radius:10px; padding:12px 14px; }
+  .q-hint { font-size:11px; color:var(--text2); margin-top:5px; padding-left:4px; }
+
+  .answer-area { margin-top:8px; }
+  .answer-area textarea {
+    width:100%; background:var(--surface2); border:1px solid var(--border);
+    border-radius:8px; color:var(--text); font-size:12px; font-family:inherit;
+    padding:10px 12px; outline:none; resize:none; min-height:60px; line-height:1.6;
+    transition:border-color .2s;
+  }
+  .answer-area textarea:focus { border-color:var(--accent); }
+  .answer-area textarea::placeholder { color:var(--border); }
+
+  .submit-row { display:flex; justify-content:space-between; align-items:center; margin-top:20px; gap:10px; }
+  .btn-secondary { background:transparent; border:1px solid var(--border); color:var(--text2); font-size:12px; font-family:inherit; padding:9px 16px; border-radius:8px; cursor:pointer; }
+  .btn-primary { background:var(--accent3); border:none; color:#0f1117; font-size:12px; font-family:inherit; padding:9px 18px; border-radius:8px; cursor:pointer; font-weight:600; }
+  .btn-primary:disabled { opacity:.5; cursor:not-allowed; }
+
+  /* RESULT */
+  .result-block { margin-top:20px; padding:16px; background:var(--surface2); border-radius:12px; border:1px solid var(--border); }
+  .result-score { font-size:22px; font-weight:700; text-align:center; margin-bottom:4px; }
+  .result-msg { font-size:12px; color:var(--text2); text-align:center; margin-bottom:16px; }
+  .result-detail { font-size:12px; line-height:1.7; color:var(--text2); white-space:pre-wrap; }
+  .result-pass-btn { display:block; width:100%; margin-top:14px; background:var(--done); border:none; color:#0f1117; font-size:13px; font-family:inherit; padding:11px; border-radius:8px; cursor:pointer; font-weight:600; }
+  .result-retry-btn { display:block; width:100%; margin-top:8px; background:transparent; border:1px solid var(--border); color:var(--text2); font-size:12px; font-family:inherit; padding:9px; border-radius:8px; cursor:pointer; }
+
+  /* NOTE */
+  .note-area { background:var(--surface2); border:1px solid var(--border); border-radius:10px; padding:10px 12px; margin-top:14px; }
+  .note-label { font-size:10px; color:var(--text2); margin-bottom:5px; letter-spacing:.5px; }
+  .note-area textarea { width:100%; background:transparent; border:none; outline:none; color:var(--text); font-size:12px; font-family:inherit; resize:none; min-height:44px; line-height:1.6; }
+  .note-area textarea::placeholder { color:var(--border); }
+
+  /* COLORS */
+  .c1{background:rgba(124,106,247,.15);color:var(--accent);}
+  .c2{background:rgba(247,198,106,.15);color:var(--accent3);}
+  .c3{background:rgba(78,205,196,.15);color:var(--accent2);}
+  .c4{background:rgba(247,106,106,.15);color:var(--red);}
+  .fill1{background:var(--accent);}
+  .fill2{background:var(--accent3);}
+  .fill3{background:var(--accent2);}
+  .fill4{background:var(--red);}
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div class="tag">Study Tracker</div>
+  <h1>Claude Code 마스터 플랜</h1>
+  <p>완전 초보 → 실전 활용 · AI 테스트 자동생성</p>
+</div>
+
+<div class="start-row">
+  <label>📅 시작일</label>
+  <input type="date" id="startDate">
+  <span class="eta" id="etaLabel"></span>
+</div>
+
+<div class="overall">
+  <div class="overall-top">
+    <span>전체 진도</span>
+    <span class="overall-pct" id="overallPct">0%</span>
+  </div>
+  <div class="bar-track"><div class="bar-fill" id="overallBar" style="width:0%"></div></div>
+  <div class="phase-dots">
+    <span class="phase-dot" id="dot0">Phase 1</span>
+    <span class="phase-dot" id="dot1">Phase 2</span>
+    <span class="phase-dot" id="dot2">Phase 3</span>
+    <span class="phase-dot" id="dot3">Phase 4</span>
+  </div>
+</div>
+
+<div id="phases"></div>
+
+<!-- TEST MODAL -->
+<div class="modal-overlay hidden" id="modalOverlay">
+  <div class="modal" id="modal">
+    <div class="modal-handle"></div>
+    <div class="modal-title" id="modalTitle"></div>
+    <div class="modal-sub" id="modalSub"></div>
+    <div id="modalBody"></div>
+  </div>
+</div>
+
+<script>
+const DATA = [
+  {
+    title: "터미널 & 컴퓨터 기초",
+    sub: "1~2주 · 하루 30분",
+    color: "c1", fill: "fill1",
+    weeks: [
+      {
+        label: "Week 1",
+        topic: "터미널 기초 명령어 (ls, cd, mkdir, rm, pwd)",
+        items: [
+          { text: "VS Code 설치하기", badge: "install" },
+          { text: "터미널(Terminal) 여는 법 익히기", badge: "concept" },
+          { text: "기본 명령어 배우기: ls, cd, mkdir, rm, pwd", badge: "concept" },
+          { text: "폴더/파일 구조 이해하기 (경로 개념)", badge: "concept" },
+          { text: "생활코딩 CLI 강의 수강", badge: null },
+        ],
+        resources: [
+          { icon:"🎓", name:"생활코딩 CLI 입문", desc:"한국어 · 무료 · 입문자 최적", url:"https://opentutorials.org/course/3839" },
+          { icon:"💻", name:"VS Code 다운로드", desc:"코드 에디터 · 무료", url:"https://code.visualstudio.com" },
+          { icon:"📺", name:"유튜브: 터미널 기초 10분 완성", desc:"영상으로 빠르게 익히기", url:"https://www.youtube.com/results?search_query=터미널+기초+입문" },
+        ]
+      },
+      {
+        label: "Week 2",
+        topic: "터미널 파일 복사·이동·출력 명령어 (cp, mv, cat)",
+        items: [
+          { text: "VS Code에서 터미널 열기 연습", badge: null },
+          { text: "파일 복사(cp), 이동(mv) 명령어 익히기", badge: "concept" },
+          { text: "텍스트 파일 직접 만들고 내용 출력해보기 (cat)", badge: null },
+          { text: "유튜브 '터미널 기초' 영상 시청", badge: null },
+        ],
+        resources: [
+          { icon:"📖", name:"터미널 명령어 치트시트", desc:"자주 쓰는 명령어 한눈에", url:"https://gist.github.com/bradtraversy/cc180de0edee05075a6139e42d5f28ce" },
+          { icon:"🎓", name:"생활코딩 CLI 2부", desc:"파일 조작 명령어 심화", url:"https://opentutorials.org/course/3839" },
+        ]
+      }
+    ],
+    note: ""
+  },
+  {
+    title: "Git & GitHub 기초",
+    sub: "3~4주 · 하루 30분",
+    color: "c2", fill: "fill2",
+    weeks: [
+      {
+        label: "Week 3",
+        topic: "Git 버전관리 기초 (init, add, commit, log)",
+        items: [
+          { text: "Git 설치하기", badge: "install" },
+          { text: "GitHub 계정 만들기", badge: "install" },
+          { text: "git init, git add, git commit 개념 이해", badge: "concept" },
+          { text: "생활코딩 Git 강의 수강 (버전관리 편)", badge: null },
+          { text: "로컬에서 첫 번째 commit 해보기", badge: null },
+        ],
+        resources: [
+          { icon:"🎓", name:"생활코딩 Git 입문", desc:"한국어 · 무료 · 최고 입문서", url:"https://opentutorials.org/course/3837" },
+          { icon:"💾", name:"Git 다운로드", desc:"버전관리 도구 설치", url:"https://git-scm.com" },
+          { icon:"🐙", name:"GitHub 가입", desc:"코드 저장소 계정 만들기", url:"https://github.com" },
+        ]
+      },
+      {
+        label: "Week 4",
+        topic: "GitHub 원격 저장소 연동 (push, pull, clone)",
+        items: [
+          { text: "GitHub에 repository 만들기", badge: null },
+          { text: "git push로 로컬 코드를 GitHub에 올리기", badge: "concept" },
+          { text: "git pull, git clone 개념 익히기", badge: "concept" },
+          { text: "README 파일 작성해서 올려보기", badge: null },
+        ],
+        resources: [
+          { icon:"📚", name:"GitHub Docs 한국어", desc:"공식 문서 · 신뢰도 최고", url:"https://docs.github.com/ko" },
+          { icon:"🎓", name:"생활코딩 GitHub 연동편", desc:"push/pull 실습", url:"https://opentutorials.org/course/3837" },
+          { icon:"📺", name:"유튜브: GitHub 처음 사용하기", desc:"영상으로 따라하기", url:"https://www.youtube.com/results?search_query=github+입문+한국어" },
+        ]
+      }
+    ],
+    note: ""
+  },
+  {
+    title: "Python 기초",
+    sub: "5~12주 · 하루 1시간",
+    color: "c3", fill: "fill3",
+    weeks: [
+      {
+        label: "Week 5~6 — 문법 기초",
+        topic: "Python 변수, 자료형, 조건문, 반복문",
+        items: [
+          { text: "Python 설치하기", badge: "install" },
+          { text: "변수와 자료형 (숫자, 문자열, 불리언)", badge: "concept" },
+          { text: "print() 함수로 출력 연습", badge: null },
+          { text: "점프 투 파이썬 1~2장 완독", badge: null },
+          { text: "if / else 조건문 이해", badge: "concept" },
+          { text: "for / while 반복문 이해", badge: "concept" },
+        ],
+        resources: [
+          { icon:"📗", name:"점프 투 파이썬", desc:"한국어 · 완전 무료 · 입문 최고", url:"https://wikidocs.net/book/1" },
+          { icon:"🐍", name:"Python 공식 다운로드", desc:"python.org · 최신 버전 설치", url:"https://www.python.org/downloads/" },
+          { icon:"📺", name:"나도코딩 파이썬 입문 (유튜브)", desc:"10시간 완강 · 무료", url:"https://www.youtube.com/watch?v=kWiCuklohdY" },
+        ]
+      },
+      {
+        label: "Week 7~8 — 함수 & 자료구조",
+        topic: "Python 함수(def), 리스트, 딕셔너리",
+        items: [
+          { text: "함수(def) 개념 이해하고 직접 만들어보기", badge: "concept" },
+          { text: "리스트(list)와 딕셔너리(dict) 익히기", badge: "concept" },
+          { text: "점프 투 파이썬 3~4장 완독", badge: null },
+          { text: "간단한 계산기 프로그램 만들어보기", badge: null },
+        ],
+        resources: [
+          { icon:"📗", name:"점프 투 파이썬 3~4장", desc:"함수·자료구조 무료 학습", url:"https://wikidocs.net/book/1" },
+          { icon:"🏋️", name:"Python 연습문제 (Programmers)", desc:"실제 코딩 문제 풀기", url:"https://school.programmers.co.kr/learn/courses/30/parts/12236" },
+        ]
+      },
+      {
+        label: "Week 9~10 — 파일 & 실습",
+        topic: "Python 파일 입출력 (open, read, write)",
+        items: [
+          { text: "파일 읽기/쓰기 (open, read, write) 익히기", badge: "concept" },
+          { text: "점프 투 파이썬 5장 완독", badge: null },
+          { text: "나도코딩 파이썬 입문 완강", badge: null },
+          { text: "간단한 메모장 프로그램 만들어보기", badge: null },
+        ],
+        resources: [
+          { icon:"📗", name:"점프 투 파이썬 5장", desc:"파일 처리 무료 학습", url:"https://wikidocs.net/26" },
+          { icon:"📺", name:"나도코딩 파이썬 완강", desc:"유튜브 무료 강의", url:"https://www.youtube.com/watch?v=kWiCuklohdY" },
+        ]
+      },
+      {
+        label: "Week 11~12 — 미니 프로젝트",
+        topic: "Python으로 만든 첫 번째 개인 프로젝트 구조와 GitHub 배포",
+        items: [
+          { text: "본인이 정한 미니 프로젝트 주제 선정", badge: null },
+          { text: "프로젝트 GitHub에 올리기", badge: null },
+          { text: "Claude에게 코드 리뷰 받기", badge: null },
+          { text: "README 작성하기", badge: null },
+        ],
+        resources: [
+          { icon:"💡", name:"Python 미니 프로젝트 아이디어 40선", desc:"초보자용 프로젝트 모음", url:"https://www.freecodecamp.org/news/python-projects-for-beginners/" },
+          { icon:"🐙", name:"GitHub README 작성법", desc:"프로젝트 소개 잘 쓰는 법", url:"https://docs.github.com/ko/repositories/managing-your-repositorys-settings-and-features/customizing-your-repository/about-readmes" },
+        ]
+      }
+    ],
+    note: ""
+  },
+  {
+    title: "Claude Code 실전",
+    sub: "13주~ · 하루 1시간",
+    color: "c4", fill: "fill4",
+    weeks: [
+      {
+        label: "Week 13~14 — 설치 & 기초",
+        topic: "Claude Code 설치, 기본 명령, 첫 번째 프로젝트 생성",
+        items: [
+          { text: "Node.js 설치하기", badge: "install" },
+          { text: "Claude Pro 구독하기 (월 $20)", badge: "install" },
+          { text: "Claude Code 설치 및 로그인", badge: "install" },
+          { text: "공식 문서 정독 (docs.anthropic.com)", badge: null },
+          { text: "첫 번째 명령 날려보기: '간단한 코드 짜줘'", badge: null },
+        ],
+        resources: [
+          { icon:"📦", name:"Node.js 다운로드", desc:"Claude Code 실행 환경", url:"https://nodejs.org/ko" },
+          { icon:"📖", name:"Claude Code 공식 문서", desc:"설치부터 사용법까지", url:"https://docs.anthropic.com/ko/docs/claude-code/overview" },
+          { icon:"💳", name:"Claude Pro 구독", desc:"월 $20 · Claude Code 필수", url:"https://claude.ai/upgrade" },
+        ]
+      },
+      {
+        label: "Week 15+ — 실전 프로젝트",
+        topic: "Claude Code를 활용한 실전 프로젝트 완성 및 MCP 연동",
+        items: [
+          { text: "Claude Code로 자동화 스크립트 만들기", badge: null },
+          { text: "MCP 연동 시도 (GitHub MCP 등)", badge: "concept" },
+          { text: "기존 프로젝트를 Claude Code로 개선하기", badge: null },
+          { text: "AI에게 지시하는 프롬프트 작성법 익히기", badge: "concept" },
+          { text: "매주 새로운 미니 프로젝트 완성하기", badge: null },
+        ],
+        resources: [
+          { icon:"📖", name:"Claude Code MCP 가이드", desc:"외부 도구 연동 방법", url:"https://docs.anthropic.com/ko/docs/claude-code/mcp" },
+          { icon:"✍️", name:"프롬프트 엔지니어링 가이드", desc:"AI에게 잘 지시하는 법", url:"https://docs.anthropic.com/ko/docs/build-with-claude/prompt-engineering/overview" },
+          { icon:"🎥", name:"Claude Code 공식 튜토리얼", desc:"Anthropic 유튜브", url:"https://www.youtube.com/@anthropic-ai" },
+        ]
+      }
+    ],
+    note: ""
+  }
+];
+
+let state = JSON.parse(localStorage.getItem('cc_tracker2') || '{}');
+let currentTest = null;
+
+function save() { localStorage.setItem('cc_tracker2', JSON.stringify(state)); }
+
+// ── MODAL ──────────────────────────────────────────────────────────────
+function openModal(pi, wi) {
+  const week = DATA[pi].weeks[wi];
+  currentTest = { pi, wi, topic: week.topic, label: week.label };
+  document.getElementById('modalTitle').textContent = `🧪 ${week.label} 테스트`;
+  document.getElementById('modalSub').textContent = `Claude Sonnet 4.6이 "${week.topic}" 주제로 문제를 출제합니다`;
+  document.getElementById('modalBody').innerHTML = `<div class="modal-loading"><div class="spinner"></div><br>문제 생성 중...</div>`;
+  document.getElementById('modalOverlay').classList.remove('hidden');
+  generateQuestions(week.topic, week.label);
+}
+
+function closeModal() {
+  document.getElementById('modalOverlay').classList.add('hidden');
+  currentTest = null;
+}
+
+document.getElementById('modalOverlay').addEventListener('click', function(e) {
+  if (e.target === this) closeModal();
+});
+
+// ── AI QUESTION GENERATION ─────────────────────────────────────────────
+async function generateQuestions(topic, label) {
+  const prompt = `당신은 친절한 프로그래밍 튜터입니다. 
+학습자는 프로그래밍 경험이 전혀 없는 완전 초보자입니다.
+이번 주 학습 주제: "${topic}"
+
+이 학습자가 해당 주제를 제대로 이해했는지 확인하는 테스트 문제 4개를 만들어주세요.
+
+규칙:
+- 난이도: 쉬움~보통 (초보자 기준)
+- 단답형 or 간단한 설명형 (긴 코딩 X)
+- 각 문제마다 힌트 1줄 포함
+- 실용적이고 구체적인 문제
+
+반드시 아래 JSON 형식으로만 응답하세요. 다른 텍스트 없이 JSON만:
+{"questions":[{"q":"문제 내용","hint":"힌트"},{"q":"...","hint":"..."},{"q":"...","hint":"..."},{"q":"...","hint":"..."}]}`;
+
+  try {
+    const res = await fetch("https://api.anthropic.com/v1/messages", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        model: "claude-sonnet-4-6",
+        max_tokens: 1000,
+        messages: [{ role: "user", content: prompt }]
+      })
+    });
+    const data = await res.json();
+    const raw = data.content.map(c => c.text || '').join('');
+    const clean = raw.replace(/```json|```/g, '').trim();
+    const parsed = JSON.parse(clean);
+    renderQuestions(parsed.questions);
+  } catch(e) {
+    document.getElementById('modalBody').innerHTML = `
+      <div style="color:var(--red);font-size:13px;padding:20px 0;text-align:center;">
+        문제 생성에 실패했습니다.<br>
+        <button onclick="generateQuestions('${topic}','${label}')" style="margin-top:12px;background:var(--surface2);border:1px solid var(--border);color:var(--text);padding:8px 16px;border-radius:8px;cursor:pointer;font-family:inherit;">다시 시도</button>
+      </div>`;
+  }
+}
+
+function renderQuestions(questions) {
+  const html = `
+    <div id="questionsWrap">
+      ${questions.map((q,i) => `
+        <div class="q-block">
+          <div class="q-num">Q${i+1} / ${questions.length}</div>
+          <div class="q-text">${q.q}</div>
+          <div class="q-hint">💡 힌트: ${q.hint}</div>
+          <div class="answer-area">
+            <textarea id="ans_${i}" placeholder="여기에 답변을 입력하세요..." rows="3"></textarea>
+          </div>
+        </div>
+      `).join('')}
+      <div class="submit-row">
+        <button class="btn-secondary" onclick="closeModal()">나중에 하기</button>
+        <button class="btn-primary" id="submitBtn" onclick="submitAnswers(${JSON.stringify(questions).replace(/"/g,'&quot;')})">채점 받기 →</button>
+      </div>
+    </div>`;
+  document.getElementById('modalBody').innerHTML = html;
+}
+
+async function submitAnswers(questions) {
+  const answers = questions.map((q,i) => ({
+    q: q.q,
+    a: document.getElementById(`ans_${i}`)?.value || '(미입력)'
+  }));
+
+  document.getElementById('submitBtn').disabled = true;
+  document.getElementById('submitBtn').textContent = '채점 중...';
+
+  const prompt = `당신은 친절하고 격려하는 프로그래밍 튜터입니다.
+학습자는 프로그래밍 경험이 전혀 없는 완전 초보자입니다.
+
+다음은 학습자의 답변입니다:
+${answers.map((a,i)=>`Q${i+1}: ${a.q}\n답변: ${a.a}`).join('\n\n')}
+
+각 답변을 평가하고 종합 점수(100점 만점)를 알려주세요.
+
+반드시 아래 JSON 형식으로만 응답하세요:
+{"score":85,"emoji":"😊","message":"전체 평가 메시지 1~2줄","details":[{"num":1,"ok":true,"feedback":"피드백"},{"num":2,"ok":false,"feedback":"피드백"},{"num":3,"ok":true,"feedback":"피드백"},{"num":4,"ok":true,"feedback":"피드백"}]}`;
+
+  try {
+    const res = await fetch("https://api.anthropic.com/v1/messages", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        model: "claude-sonnet-4-6",
+        max_tokens: 1000,
+        messages: [{ role: "user", content: prompt }]
+      })
+    });
+    const data = await res.json();
+    const raw = data.content.map(c => c.text || '').join('');
+    const clean = raw.replace(/```json|```/g,'').trim();
+    const result = JSON.parse(clean);
+    renderResult(result);
+  } catch(e) {
+    document.getElementById('submitBtn').disabled = false;
+    document.getElementById('submitBtn').textContent = '채점 받기 →';
+    alert('채점 중 오류가 발생했습니다. 다시 시도해주세요.');
+  }
+}
+
+function renderResult(result) {
+  const { pi, wi } = currentTest;
+  const passed = result.score >= 70;
+  const scoreColor = result.score >= 80 ? 'var(--done)' : result.score >= 60 ? 'var(--accent3)' : 'var(--red)';
+
+  const detailHTML = result.details.map(d => `
+    <div style="padding:6px 0;border-bottom:1px solid rgba(255,255,255,.05);">
+      <span style="color:${d.ok ? 'var(--done)' : 'var(--red)'};">${d.ok ? '✓' : '✗'} Q${d.num}</span>
+      <span style="color:var(--text2);font-size:11px;margin-left:6px;">${d.feedback}</span>
+    </div>`).join('');
+
+  document.getElementById('modalBody').innerHTML = `
+    <div class="result-block">
+      <div class="result-score" style="color:${scoreColor}">${result.emoji} ${result.score}점</div>
+      <div class="result-msg">${result.message}</div>
+      <div style="font-size:11px;color:var(--text2);margin-bottom:8px;font-weight:600;">문항별 피드백</div>
+      ${detailHTML}
+      ${passed
+        ? `<button class="result-pass-btn" onclick="markPassed(${pi},${wi})">✓ 이 주차 통과 기록하기</button>`
+        : `<div style="font-size:12px;color:var(--accent3);margin-top:12px;text-align:center;">70점 이상이면 통과입니다. 조금 더 복습하고 다시 도전해보세요!</div>`
+      }
+      <button class="result-retry-btn" onclick="openModal(${pi},${wi})">🔄 다시 테스트 보기</button>
+    </div>`;
+}
+
+function markPassed(pi, wi) {
+  state[`test_${pi}_${wi}`] = true;
+  save();
+  closeModal();
+  render();
+}
+
+// ── TOGGLE FUNCTIONS ───────────────────────────────────────────────────
+function togglePhase(pi) {
+  state[`open_${pi}`] = state[`open_${pi}`] === false ? true : false;
+  save(); render();
+}
+
+function toggleItem(pi, wi, ii, el) {
+  const key = `item_${pi}_${wi}_${ii}`;
+  state[key] = !state[key];
+  save();
+  el.classList.toggle('checked');
+  el.textContent = state[key] ? '✓' : '';
+  const textEl = el.nextElementSibling;
+  if (textEl) textEl.classList.toggle('checked', state[key]);
+  updateOverall();
+}
+
+function saveNote(pi, val) { state[`note_${pi}`] = val; save(); }
+
+// ── OVERALL PROGRESS ───────────────────────────────────────────────────
+function updateOverall() {
+  let total = 0, done = 0;
+  DATA.forEach((phase, pi) => {
+    phase.weeks.forEach((week, wi) => {
+      week.items.forEach((_, ii) => { total++; if (state[`item_${pi}_${wi}_${ii}`]) done++; });
+      total++; if (state[`test_${pi}_${wi}`]) done++;
+    });
+  });
+  const pct = total ? Math.round(done / total * 100) : 0;
+  document.getElementById('overallPct').textContent = pct + '%';
+  document.getElementById('overallBar').style.width = pct + '%';
+
+  DATA.forEach((phase, pi) => {
+    let pt = 0, pd = 0;
+    phase.weeks.forEach((week, wi) => {
+      week.items.forEach((_, ii) => { pt++; if (state[`item_${pi}_${wi}_${ii}`]) pd++; });
+      pt++; if (state[`test_${pi}_${wi}`]) pd++;
+    });
+    const pp = pt ? Math.round(pd / pt * 100) : 0;
+    const fill = document.getElementById(`minifill_${pi}`);
+    const lbl = document.getElementById(`pctlbl_${pi}`);
+    const dot = document.getElementById(`dot${pi}`);
+    if (fill) fill.style.width = pp + '%';
+    if (lbl) lbl.textContent = pp + '%';
+    if (dot) dot.className = 'phase-dot' + (pp === 100 ? ' done' : pp > 0 ? ' active' : '');
+  });
+  updateETA();
+}
+
+function updateETA() {
+  const d = document.getElementById('startDate').value;
+  if (!d) { document.getElementById('etaLabel').textContent = ''; return; }
+  const start = new Date(d);
+  const end = new Date(start);
+  end.setDate(end.getDate() + 15 * 7);
+  document.getElementById('etaLabel').textContent =
+    '예상 완료: ' + end.getFullYear() + '.' + String(end.getMonth()+1).padStart(2,'0') + '.' + String(end.getDate()).padStart(2,'0');
+}
+
+// ── RENDER ─────────────────────────────────────────────────────────────
+function render() {
+  const container = document.getElementById('phases');
+  container.innerHTML = '';
+
+  DATA.forEach((phase, pi) => {
+    const isOpen = state[`open_${pi}`] !== false;
+    const el = document.createElement('div');
+    el.className = 'phase';
+
+    let weeksHTML = '';
+    phase.weeks.forEach((week, wi) => {
+      const testPassed = !!state[`test_${pi}_${wi}`];
+
+      const itemsHTML = week.items.map((item, ii) => {
+        const checked = !!state[`item_${pi}_${wi}_${ii}`];
+        const badge = item.badge
+          ? `<span class="badge badge-${item.badge}">${item.badge === 'install' ? '설치' : '개념'}</span>`
+          : '';
+        return `<div class="item">
+          <div class="cb${checked ? ' checked' : ''}" onclick="toggleItem(${pi},${wi},${ii},this)">${checked ? '✓' : ''}</div>
+          <span class="item-text${checked ? ' checked' : ''}">${item.text}</span>
+          ${badge}
+        </div>`;
+      }).join('');
+
+      const resHTML = week.resources.map(r => `
+        <a class="res-link" href="${r.url}" target="_blank" rel="noopener">
+          <span class="res-icon">${r.icon}</span>
+          <span class="res-info">
+            <div class="res-name">${r.name}</div>
+            <div class="res-desc">${r.desc}</div>
+          </span>
+          <span class="res-arrow">↗</span>
+        </a>`).join('');
+
+      const testBtnHTML = testPassed
+        ? `<div class="test-passed-badge">✓ 테스트 통과!</div>`
+        : `<button class="test-btn" onclick="openModal(${pi},${wi})">🧪 이번 주 테스트 받기</button>`;
+
+      weeksHTML += `
+        <div class="week-section">
+          <div class="week-label">${week.label}</div>
+          ${itemsHTML}
+          <div class="resources" style="margin-top:10px;">
+            <div class="res-label">📚 추천 자료</div>
+            <div class="res-list">${resHTML}</div>
+          </div>
+          <div class="test-btn-row">${testBtnHTML}</div>
+        </div>`;
+    });
+
+    el.innerHTML = `
+      <div class="phase-header${isOpen ? ' open' : ''}" onclick="togglePhase(${pi})">
+        <div class="phase-num ${phase.color}">${pi + 1}</div>
+        <div class="phase-info">
+          <div class="phase-title">${phase.title}</div>
+          <div class="phase-sub">${phase.sub}</div>
+        </div>
+        <div class="phase-mini-bar">
+          <div class="phase-mini-fill ${phase.fill}" id="minifill_${pi}" style="width:0%"></div>
+        </div>
+        <span class="phase-pct-label" id="pctlbl_${pi}">0%</span>
+        <span class="chevron${isOpen ? ' open' : ''}">▼</span>
+      </div>
+      <div class="phase-body${isOpen ? ' open' : ''}">
+        ${weeksHTML}
+        <div class="note-area">
+          <div class="note-label">📝 메모 / 어려웠던 점</div>
+          <textarea placeholder="여기에 자유롭게 메모하세요..." onchange="saveNote(${pi},this.value)">${state[`note_${pi}`] || ''}</textarea>
+        </div>
+      </div>`;
+
+    container.appendChild(el);
+  });
+
+  updateOverall();
+}
+
+// ── INIT ───────────────────────────────────────────────────────────────
+document.getElementById('startDate').value = state['startDate'] || '';
+document.getElementById('startDate').addEventListener('change', function() {
+  state['startDate'] = this.value; save(); updateETA();
+});
+
+render();
+</script>
+</body>
+</html>
